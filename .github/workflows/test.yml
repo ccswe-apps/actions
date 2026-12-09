@@ -555,6 +555,19 @@ jobs:
             exit 1
           fi
 
+      # npm-test fails on a package.json that doesn't parse (trailing comma).
+      - id: npm-test-invalid
+        continue-on-error: true
+        uses: $/.github/actions/npm-test
+        with:
+          root: ${{ github.workspace }}/test/fixtures/npm/invalid
+
+      - name: Assert npm-test failed on invalid package.json
+        env:
+          OUTCOME: ${{ steps.npm-test-invalid.outcome }}
+        run: |
+          [ "$OUTCOME" = failure ] || { echo "::error::invalid package.json: outcome=$OUTCOME"; exit 1; }
+
   fixture-npm-action:
     runs-on: ubuntu-latest
     timeout-minutes: 10

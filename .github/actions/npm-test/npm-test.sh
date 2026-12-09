@@ -7,8 +7,18 @@ set -euo pipefail
 case "${1:-}" in
   detect)
     dir="$(cd "$ROOT" && pwd)"
-    if [ ! -f "$dir/package.json" ] || ! jq -e '.scripts.test | type == "string"' "$dir/package.json" > /dev/null; then
-      echo "::notice::npm-test: no package.json \`test\` script in $dir; skipped"
+    if [ ! -f "$dir/package.json" ]; then
+      echo "npm-test: no package.json in $dir; skipped"
+      echo "tested=false" >> "$GITHUB_OUTPUT"
+      exit 0
+    fi
+    # A package.json that doesn't parse fails the build instead of silently skipping its tests.
+    if ! jq empty "$dir/package.json"; then
+      echo "::error file=package.json::npm-test: $dir/package.json isn't valid JSON"
+      exit 1
+    fi
+    if ! jq -e '.scripts.test | type == "string"' "$dir/package.json" > /dev/null; then
+      echo "npm-test: no \`test\` script in $dir/package.json; skipped"
       echo "tested=false" >> "$GITHUB_OUTPUT"
       exit 0
     fi
