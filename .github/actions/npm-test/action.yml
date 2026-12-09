@@ -1,0 +1,43 @@
+name: npm-test
+description: npm test in the repo root when its package.json has a `test` script, or skip.
+
+# For non-npm builds (e.g. .NET repos) that keep JavaScript tests in a root package.json.
+# `<root>/package.json` without a `scripts.test` entry (or no package.json) skips. Node comes from
+# `<root>/.nvmrc`, else the latest LTS. With a package-lock.json: npm cache and `npm ci`;
+# without one: `npm install --no-package-lock`. Then `npm test`.
+
+inputs:
+  root:
+    description: Directory holding package.json.
+    required: false
+    default: ${{ github.workspace }}
+
+outputs:
+  tested:
+    description: "'true' when `npm test` ran."
+    value: ${{ steps.detect.outputs.tested }}
+
+runs:
+  using: composite
+  steps:
+    - id: detect
+      shell: bash
+      env:
+        ROOT: ${{ inputs.root }}
+      run: '"$GITHUB_ACTION_PATH/npm-test.sh" detect'
+
+    - if: steps.detect.outputs.tested == 'true'
+      uses: actions/setup-node@v7
+      with:
+        node-version: ${{ steps.detect.outputs.node-version }}
+        node-version-file: ${{ steps.detect.outputs.node-version-file }}
+        cache: ${{ steps.detect.outputs.lockfile == 'true' && 'npm' || '' }}
+        cache-dependency-path: ${{ steps.detect.outputs.lockfile == 'true' && format('{0}/package-lock.json', steps.detect.outputs.root) || '' }}
+        package-manager-cache: false
+
+    - if: steps.detect.outputs.tested == 'true'
+      shell: bash
+      env:
+        ROOT: ${{ steps.detect.outputs.root }}
+        LOCKFILE: ${{ steps.detect.outputs.lockfile }}
+      run: '"$GITHUB_ACTION_PATH/npm-test.sh" run'

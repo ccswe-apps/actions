@@ -27,6 +27,7 @@ updates:
       - /.github/actions/dotnet-build
       - /.github/actions/gradle-build
       - /.github/actions/npm-build
+      - /.github/actions/npm-test
       - /.github/actions/nuget-org-publish
       - /.github/actions/setup-nanoframework
     schedule:

@@ -3,9 +3,10 @@ name: dotnet-build-library
 # Reusable workflow for .NET library repos published to GitHub Packages or (from a caller job) nuget.org.
 #
 # Pipeline:
-#   build       dependents-plan (the per-account `owners` for dependents), then
-#               .github/actions/dotnet-build on `path` (unit and integration tests, without LocalOnly),
-#               .github/actions/dotnet-pack, and dotnet-validate when validate-packages
+#   build       dependents-plan (the per-account `owners` for dependents), then npm-test (root
+#               package.json `test` script, if any), .github/actions/dotnet-build on `path`
+#               (unit and integration tests, without LocalOnly), .github/actions/dotnet-pack,
+#               and dotnet-validate when validate-packages
 #   publish     push the packages to nuget.pkg.github.com/<owner> (default-branch push
 #               that changed something packable), then wait until the feed serves them;
 #               skipped with `nuget-org` (see below)
@@ -92,6 +93,7 @@ name: dotnet-build-library
 # listed account whose workflow takes `repository_dispatch: update-dependencies`
 # and calls dotnet-update-dependencies.yml; dependents receive client_payload
 # {source, version, packages}. Scanned repo names appear in the caller's run logs.
+# JavaScript tests: a repo-root package.json `test` script runs with Node from the root .nvmrc (npm-test).
 # SDK: `dotnet-version` if set, else the repo-root global.json (dotnet-sdk-version), else 10.0.x.
 
 on:
@@ -185,6 +187,9 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+
+      # JavaScript tests from a root package.json `test` script; skipped without one.
+      - uses: $/.github/actions/npm-test
 
       - id: build
         uses: $/.github/actions/dotnet-build

@@ -12,8 +12,8 @@ Owner-specific steps (deploys, distribution) run as extra caller jobs from the o
 | `android-build-library.yml` | `build` (on a version-bump push, only `publish` to GitHub Packages Maven and wait until it serves them; tests ran on the PR) → `dependents` · `dependabot` |
 | `android-update-dependencies.yml` | `update` (consumer side of `dependents`: bump `gradle/libs.versions.toml`, PR, auto-merge unless breaking; see [Update PRs](#update-prs)) |
 | `gradle-dependency-submission.yml` | `submit` (resolves every Gradle configuration, including `buildSrc` and plugin classpaths, and submits the dependency graph for Dependabot alerts; for a weekly `schedule` caller with `contents: write`; see the header) |
-| `dotnet-build-app.yml` | `build` → `publish` (GHCR image, opt-in, on a default-branch push; then prunes old image versions) · `dependabot` |
-| `dotnet-build-library.yml` | `build` (optional `dotnet-validate`) → `publish` (GitHub Packages; when packable files changed; waits until the feed serves them) → `dependents` (dispatch `update-dependencies`) · `dependabot`. With `nuget-org: true`, `publish` (`nuget-org-publish`) and `dependents` are caller jobs; see the header |
+| `dotnet-build-app.yml` | `build` (JavaScript tests via `npm-test`, then the .NET build and tests) → `publish` (GHCR image, opt-in, on a default-branch push; then prunes old image versions) · `dependabot` |
+| `dotnet-build-library.yml` | `build` (JavaScript tests via `npm-test`; optional `dotnet-validate`) → `publish` (GitHub Packages; when packable files changed; waits until the feed serves them) → `dependents` (dispatch `update-dependencies`) · `dependabot`. With `nuget-org: true`, `publish` (`nuget-org-publish`) and `dependents` are caller jobs; see the header |
 | `dotnet-release-app.yml` | `release` (per-runtime archives as GitHub Release assets, on a version tag) |
 | `dotnet-update-dependencies.yml` | `update` (consumer side of `dependents`: bump, PR, auto-merge unless major; see [Update PRs](#update-prs)) |
 | `nanoframework-build-app.yml` | `build` (Windows) · `package-lock` · `packages-updated` (PRs) · `dependabot` |
@@ -101,6 +101,7 @@ The .NET and Android updaters never lower a SemVer version (a re-dispatched olde
 - `update-catalog-versions`: sets Maven libraries to one version in a Gradle version catalog.
 - `recover-update-prs`: re-dispatches the oldest conflicting bot update PR (see [Update PRs](#update-prs)).
 - `npm-build`: Node from `.nvmrc`, `npm ci`, then `npm run format:check`, `lint`, `test` (if present) and `build`; optional build env and committed-output check (on failure: rebuild and download commands in the error and step summary, and the built output uploaded as an artifact, so fork contributors can commit it).
+- `npm-test`: JavaScript tests for non-npm builds. When the repo-root `package.json` (the root, not the workflow's `path`) has a `test` script: Node from the root `.nvmrc` (latest LTS without one), `npm ci` with npm caching (`npm install --no-package-lock` without a `package-lock.json`), then `npm test`; otherwise a skip notice. The contract is only the `test` script, not the [npm script contract](#npm-script-contract). `dotnet-build-app` and `dotnet-build-library` run it before the .NET build.
 - `gradle-build`: JDK (Temurin) and Gradle setup, CI `gradle.properties` lines (appended), the wrapper run, and an optional coverage artifact (kept 7 days). On GitHub-hosted Linux runners it removes preinstalled toolchains Gradle builds don't use (.NET, GHC, Swift, CodeQL), and before the build it removes restored caches and distributions of other Gradle versions. `cache-read-only: true` forces a read-only Gradle cache; otherwise setup-gradle's default applies (read-only off the default branch). `android-build-app` and `android-build-library` release builds don't save the cache; non-release default-branch pushes refresh it.
 - `version-changed`: whether any watched file changed in the pushed range.
 - `next-release-version`, `required-checks`: the next `vX.Y.Z` tag, and the gate that every required check passed on a commit (`release-tag.yml`).
@@ -117,7 +118,7 @@ The .NET and Android updaters never lower a SemVer version (a re-dispatched olde
 - `fixture-discover` (`discover-dependents --local` against `test/fixtures/listeners`, `dependents-plan`, and `dependents-opt-in` parsing)
 - `fixture-android-update` (`update-catalog-versions` against `test/fixtures/catalog`)
 - `fixture-android-play` (`android-play-publish --dry-run` on a generated phone and Wear tree)
-- `fixture-npm-app`, `fixture-npm-action`, `fixture-npm-action-stale` (`npm-build` against `test/fixtures/npm`; the stale one also checks the uploaded artifact)
+- `fixture-npm-app`, `fixture-npm-action`, `fixture-npm-action-stale` (`npm-build` against `test/fixtures/npm`; the stale one also checks the uploaded artifact; `fixture-npm-app` also runs `npm-test`: with and without a lockfile and `.nvmrc`, and its two skips)
 - `fixture-recover-update-prs` (`recover-update-prs` against a stubbed `gh`)
 - `fixture-release` (`next-release-version` against a generated repo, `required-checks` against a stubbed `gh`)
 
