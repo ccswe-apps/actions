@@ -2,8 +2,9 @@ name: dotnet-build-app
 
 # Reusable workflow for .NET app repos.
 #
-#   build       Tailwind CLI (setup-tailwind) and dotnet-build on `path` (nbgv, restore, build,
-#               *.UnitTests.csproj and *.IntegrationTests.csproj, without LocalOnly tests);
+#   build       Tailwind CLI (setup-tailwind), npm-test (root package.json `test` script, if any)
+#               and dotnet-build on `path` (nbgv, restore, build, *.UnitTests.csproj and
+#               *.IntegrationTests.csproj, without LocalOnly tests);
 #               skipped in template repos and on a derived repo's "Initial commit" push
 #   publish     only with publish-image on a default-branch push: docker build + push to
 #               ghcr.io/<owner>/<image-name> (version and latest tags), then prunes to the
@@ -37,6 +38,7 @@ name: dotnet-build-app
 # external sites). With publish-image, a multi-stage Dockerfile at the repo root restores using the
 # NUGET_AUTH_TOKEN build-arg in its build stage only. A root Dockerfile that pins
 # `ARG TAILWIND_VERSION=<version>` also gets that Tailwind CLI on PATH for the build.
+# JavaScript tests: a repo-root package.json `test` script runs with Node from the root .nvmrc (npm-test).
 # SDK: `dotnet-version` if set, else the repo-root global.json (dotnet-sdk-version), else 10.0.x.
 
 on:
@@ -98,6 +100,9 @@ jobs:
 
       # Pinned by the Dockerfile's ARG TAILWIND_VERSION; skipped without one.
       - uses: $/.github/actions/setup-tailwind
+
+      # JavaScript tests from a root package.json `test` script; skipped without one.
+      - uses: $/.github/actions/npm-test
 
       # Builds as a test gate; the shipped binary is rebuilt and stamped in Docker.
       - id: build

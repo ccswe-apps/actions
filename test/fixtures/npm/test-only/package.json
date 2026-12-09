@@ -1,0 +1,8 @@
+{
+  "name": "fixture-npm-test-only",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "test": "node -e \"require('node:fs').writeFileSync('test-ran', '')\""
+  }
+}

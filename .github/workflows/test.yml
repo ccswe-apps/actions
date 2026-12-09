@@ -505,6 +505,55 @@ jobs:
         run: |
           [ -f test-ran ] || { echo "::error::test script didn't run"; exit 1; }
           [ "$(cat site-url)" = https://staging.example.com ] || { echo "::error::build-env not exported"; exit 1; }
+          rm test-ran
+
+      # npm-test: lockfile and .nvmrc.
+      - id: npm-test
+        uses: $/.github/actions/npm-test
+        with:
+          root: ${{ github.workspace }}/test/fixtures/npm/app
+
+      - name: Assert npm-test
+        working-directory: test/fixtures/npm/app
+        env:
+          TESTED: ${{ steps.npm-test.outputs.tested }}
+        run: |
+          [ "$TESTED" = true ] || { echo "::error::tested=$TESTED"; exit 1; }
+          [ -f test-ran ] || { echo "::error::npm-test didn't run the test script"; exit 1; }
+
+      # npm-test: no lockfile and no .nvmrc (npm install, latest LTS).
+      - id: npm-test-fallbacks
+        uses: $/.github/actions/npm-test
+        with:
+          root: ${{ github.workspace }}/test/fixtures/npm/test-only
+
+      - name: Assert npm-test fallbacks
+        working-directory: test/fixtures/npm/test-only
+        env:
+          TESTED: ${{ steps.npm-test-fallbacks.outputs.tested }}
+        run: |
+          [ "$TESTED" = true ] || { echo "::error::tested=$TESTED"; exit 1; }
+          [ -f test-ran ] || { echo "::error::npm-test didn't run the test script"; exit 1; }
+          [ ! -e package-lock.json ] || { echo "::error::npm install wrote a lockfile"; exit 1; }
+
+      # npm-test skips: no package.json (this repo's root, the default), and no `test` script.
+      - id: npm-test-no-package
+        uses: $/.github/actions/npm-test
+
+      - id: npm-test-no-script
+        uses: $/.github/actions/npm-test
+        with:
+          root: ${{ github.workspace }}/test/fixtures/npm/action
+
+      - name: Assert npm-test skipped
+        env:
+          NO_PACKAGE: ${{ steps.npm-test-no-package.outputs.tested }}
+          NO_SCRIPT: ${{ steps.npm-test-no-script.outputs.tested }}
+        run: |
+          if [ "$NO_PACKAGE" != false ] || [ "$NO_SCRIPT" != false ]; then
+            echo "::error::expected skips: no package.json tested=$NO_PACKAGE, no test script tested=$NO_SCRIPT"
+            exit 1
+          fi
 
   fixture-npm-action:
     runs-on: ubuntu-latest
