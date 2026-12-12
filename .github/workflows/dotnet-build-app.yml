@@ -241,7 +241,7 @@ jobs:
   # After the image (or with publish-image off), so package X never ships without image X.
   publish-packages:
     needs: [build, publish]
-    if: always() && needs.build.outputs.publish-packages == 'true' && contains(fromJSON('["success","skipped"]'), needs.publish.result)
+    if: ${{ !cancelled() && needs.build.outputs.publish-packages == 'true' && contains(fromJSON('["success","skipped"]'), needs.publish.result) }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
