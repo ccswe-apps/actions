@@ -12,7 +12,7 @@ Owner-specific steps (deploys, distribution) run as extra caller jobs from the o
 | `android-build-library.yml` | `build` (on a version-bump push, only `publish` to GitHub Packages Maven and wait until it serves them; tests ran on the PR) → `dependents` · `dependabot` |
 | `android-update-dependencies.yml` | `update` (consumer side of `dependents`: bump `gradle/libs.versions.toml`, PR, auto-merge unless breaking; see [Update PRs](#update-prs)) |
 | `gradle-dependency-submission.yml` | `submit` (resolves every Gradle configuration, including `buildSrc` and plugin classpaths, and submits the dependency graph for Dependabot alerts; for a weekly `schedule` caller with `contents: write`; see the header) |
-| `dotnet-build-app.yml` | `build` (JavaScript tests via `npm-test`, then the .NET build and tests) → `publish` (GHCR image, opt-in, on a default-branch push; then prunes old image versions) · `dependabot` |
+| `dotnet-build-app.yml` | `build` (JavaScript tests via `npm-test`, then the .NET build and tests) → `publish` (GHCR image, opt-in, on a default-branch push; then prunes old image versions) · `publish-packages` (GitHub Packages, with `packages`, when they changed; at the image version) · `dependabot` |
 | `dotnet-build-library.yml` | `build` (JavaScript tests via `npm-test`; optional `dotnet-validate`) → `publish` (GitHub Packages; when packable files changed; waits until the feed serves them) → `dependents` (dispatch `update-dependencies`) · `dependabot`. With `nuget-org: true`, `publish` (`nuget-org-publish`) and `dependents` are caller jobs; see the header |
 | `dotnet-release-app.yml` | `release` (per-runtime archives as GitHub Release assets, on a version tag) |
 | `dotnet-update-dependencies.yml` | `update` (consumer side of `dependents`: bump, PR, auto-merge unless major; see [Update PRs](#update-prs)) |
@@ -94,6 +94,7 @@ The .NET and Android updaters never lower a SemVer version (a re-dispatched olde
 - `update-package-versions`: sets package ids to one version in every tracked `Directory.Packages.props`.
 - `setup-nanoframework`, `build-nanoframework`: nanobuild, MSBuild and NuGet CLI (Windows); locked restore and Release build stamped with nbgv.
 - `nanoframework-package-lock`, `nanoframework-packages-updated`: the nanoFramework PR checks.
+- `github-packages-publish`: pushes the run's `nuget-packages` artifact to the owner's GitHub Packages feed, then `nuget-wait`. `dotnet-build-library` and `dotnet-build-app` use it.
 - `nuget-org-publish`: pushes the run's `nuget-packages` artifact to nuget.org with Trusted Publishing (`NuGet/login`), then `nuget-wait`. Use it from a job in the caller's own workflow file: nuget.org matches the policy against that file.
 - `android-play-publish`: publishes the run's `release-aab` artifact to a Google Play track in one edit (Wear modules to `wear:<track>`), with an optional in-app update priority, with an access token from workload identity federation (`google-github-actions/auth`). Use it from a caller job with `id-token: write`; see the header.
 - `nuget-wait`: waits until a feed's flat container (exact restore) or registration index ("latest") lists every package version.
@@ -113,6 +114,7 @@ The .NET and Android updaters never lower a SemVer version (a re-dispatched olde
 - `shellcheck` on the composite scripts
 - `fixture-gradle` (`gradle-build` against `test/fixtures/gradle`)
 - `fixture-dotnet-{pass,fail,no-tests,library,update}` (the .NET composites against `test/fixtures/dotnet`)
+- `fixture-dotnet-app-pack` (`dotnet-pack` on an app solution: only the IsPackable library is packed, not the Web SDK app or the tests)
 - `fixture-dotnet-sdk-version` (`dotnet-sdk-version` against generated `global.json` files)
 - `fixture-tailwind` (`setup-tailwind` against generated Dockerfiles)
 - `fixture-discover` (`discover-dependents --local` against `test/fixtures/listeners`, `dependents-plan`, and `dependents-opt-in` parsing)

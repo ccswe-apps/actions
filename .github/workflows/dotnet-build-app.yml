@@ -6,20 +6,31 @@ name: dotnet-build-app
 #               and dotnet-build on `path` (nbgv, restore, build, *.UnitTests.csproj and
 #               *.IntegrationTests.csproj, without LocalOnly tests);
 #               skipped in template repos and on a derived repo's "Initial commit" push
+#               With `packages`: dotnet-pack (every IsPackable project in the solution)
 #   publish     only with publish-image on a default-branch push: docker build + push to
 #               ghcr.io/<owner>/<image-name> (version and latest tags), then prunes to the
 #               last keep-image-versions image versions (never fails the job)
+#   publish-packages
+#               only with `packages`, on a default-branch push that changed one of those
+#               directories (test projects excluded) or the repo-root Directory.Build.props,
+#               Directory.Packages.props, version.json or global.json: push every packed
+#               project to nuget.pkg.github.com/<owner> (github-packages-publish), then wait
+#               until the feed serves it; after `publish` when that runs. Fails if the package
+#               version isn't the image version.
+#               No dependents dispatch: consumers bump in their own PRs.
 #   dependabot  merge / update-behind (dependabot.yml)
 #
 # Outputs: published ('true' when the image was pushed), version (nbgv SimpleVersion,
 # the image tag), image (ghcr.io/<owner>/<name>, lowercase, no tag). Deploys are the
 # caller's job, e.g. a second job gated on `needs.pipeline.outputs.published == 'true'`.
+# With `packages`: packages-published ('true' when pushed), packages-indexed ('true' when
+# the feed serves them), package-version.
 #
 # Caller shape:
 #
 #   permissions:
 #     contents: read
-#     packages: write           # required even without publish-image: GitHub checks every job's permissions at startup
+#     packages: write           # required even without publish-image: GitHub checks every job's permissions at startup (also covers publish-packages)
 #     checks: write
 #     pull-requests: read
 #   jobs:
@@ -27,6 +38,7 @@ name: dotnet-build-app
 #       uses: ccswe-apps/actions/.github/workflows/dotnet-build-app.yml@v1
 #       with:
 #         publish-image: true
+#         packages: src/My.Shared        # optional: publish the solution's IsPackable projects when this changes
 #       secrets:
 #         PACKAGES_PAT: ${{ secrets.PACKAGES_PAT }}       # optional: private NuGet feed
 #         AUTOMATION_APP_ID: ${{ secrets.AUTOMATION_APP_ID }}
@@ -65,6 +77,10 @@ on:
       timeout-minutes:
         type: number
         default: 20
+      packages:
+        description: Space-separated repo-root-relative directories whose changes publish the solution's IsPackable projects; empty publishes nothing.
+        type: string
+        default: ''
     secrets:
       PACKAGES_PAT:
         required: false
@@ -79,6 +95,15 @@ on:
         value: ${{ jobs.build.outputs.version }}
       image:
         value: ${{ jobs.publish.outputs.image }}
+      packages-published:
+        description: "'true' when publish-packages pushed the packages, else 'false'."
+        value: ${{ jobs.publish-packages.outputs.published || 'false' }}
+      packages-indexed:
+        description: "'true' when the feed serves the pushed packages (false after nuget-wait's timeout), else 'false'."
+        value: ${{ jobs.publish-packages.outputs.indexed || 'false' }}
+      package-version:
+        description: nbgv NuGetPackageVersion (the image version on a default-branch push).
+        value: ${{ jobs.build.outputs.package-version }}
 
 jobs:
   # No `name:`, so the check is `<caller job> / build`.
@@ -93,6 +118,9 @@ jobs:
       checks: write
     outputs:
       version: ${{ steps.build.outputs.version }}
+      package-version: ${{ steps.build.outputs.package-version }}
+      packages: ${{ steps.pack.outputs.packages }}
+      publish-packages: ${{ steps.publish-packages.outputs.publish }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -112,6 +140,42 @@ jobs:
           test-patterns: '*.UnitTests.csproj *.IntegrationTests.csproj'
           nuget-auth-token: ${{ secrets.PACKAGES_PAT }}
           dotnet-version: ${{ inputs.dotnet-version }}
+
+      - id: pack
+        if: inputs.packages != ''
+        uses: $/.github/actions/dotnet-pack
+        with:
+          path: ${{ inputs.path }}
+          version: ${{ steps.build.outputs.package-version }}
+
+      - if: inputs.packages != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: nuget-packages
+          path: |
+            ${{ steps.pack.outputs.directory }}/*.nupkg
+            ${{ steps.pack.outputs.directory }}/*.snupkg
+
+      - id: packages-changed
+        if: inputs.packages != '' && github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        uses: $/.github/actions/version-changed
+        with:
+          files: >-
+            ${{ inputs.packages }} Directory.Build.props Directory.Packages.props version.json global.json
+            :(exclude,glob)**/*.UnitTests/** :(exclude,glob)**/*.IntegrationTests/**
+
+      # Consumers read "package X needs image >= X", so the two versions must match.
+      - id: publish-packages
+        if: steps.packages-changed.outputs.changed == 'true'
+        env:
+          VERSION: ${{ steps.build.outputs.version }}
+          PACKAGE_VERSION: ${{ steps.build.outputs.package-version }}
+        run: |
+          if [ "$PACKAGE_VERSION" != "$VERSION" ]; then
+            echo "::error::package version $PACKAGE_VERSION differs from image version $VERSION"
+            exit 1
+          fi
+          echo "publish=true" >> "$GITHUB_OUTPUT"
 
   publish:
     needs: build
@@ -173,6 +237,28 @@ jobs:
           package-type: container
           min-versions-to-keep: ${{ inputs.keep-image-versions }}
           delete-only-untagged-versions: false
+
+  # After the image (or with publish-image off), so package X never ships without image X.
+  publish-packages:
+    needs: [build, publish]
+    if: ${{ !cancelled() && needs.build.outputs.publish-packages == 'true' && contains(fromJSON('["success","skipped"]'), needs.publish.result) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      published: ${{ steps.done.outputs.published }}
+      indexed: ${{ steps.publish.outputs.indexed }}
+    steps:
+      - id: publish
+        uses: $/.github/actions/github-packages-publish
+        with:
+          packages: ${{ needs.build.outputs.packages }}
+          version: ${{ needs.build.outputs.package-version }}
+
+      - id: done
+        run: echo "published=true" >> "$GITHUB_OUTPUT"
 
   dependabot:
     needs: build

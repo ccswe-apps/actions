@@ -16,11 +16,11 @@ description: Report whether any watched file changed in the pushed commit range.
 #
 # Contract: runs on push events. Diffs github.event.before..github.sha; on a
 # zero/empty before SHA (first push, force-push) it falls back to HEAD^.
-# 'files' is space-separated; each entry is a `git diff` pathspec.
+# 'files' is whitespace-separated (spaces or newlines); each entry is a `git diff` pathspec.
 
 inputs:
   files:
-    description: Space-separated file path(s) to watch.
+    description: Whitespace-separated file path(s) to watch.
     required: true
 
 outputs:

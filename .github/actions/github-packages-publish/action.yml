@@ -1,0 +1,55 @@
+name: github-packages-publish
+description: Push a run's nuget-packages artifact to the owner's GitHub Packages feed, then wait until the feed serves it.
+
+# Used by dotnet-build-library.yml's `publish` and dotnet-build-app.yml's
+# `publish-packages` jobs (`uses: $/.github/actions/github-packages-publish`).
+# The job needs `packages: write`.
+#
+#   - id: publish
+#     uses: $/.github/actions/github-packages-publish
+#     with:
+#       packages: ${{ needs.build.outputs.packages }}
+#       version: ${{ needs.build.outputs.package-version }}
+
+inputs:
+  packages:
+    description: JSON array of package ids.
+    required: true
+  version:
+    description: Package version.
+    required: true
+
+outputs:
+  indexed:
+    description: "'true' when the feed serves every package, else 'false'."
+    value: ${{ steps.wait.outputs.indexed }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/download-artifact@v8
+      with:
+        name: nuget-packages
+        path: nupkg
+
+    # No checkout (no global.json); `dotnet nuget push` works on the preinstalled SDK.
+    - shell: bash
+      env:
+        SOURCE: https://nuget.pkg.github.com/${{ github.repository_owner }}/index.json
+        FEED_USERNAME: ${{ github.actor }}
+        FEED_PASSWORD: ${{ github.token }}
+      run: '"$GITHUB_ACTION_PATH/push.sh"'
+
+    # Consumers restore the exact version, so wait until the flat container lists it.
+    # Runs the sibling script directly: `$/` from inside a composite is unproven.
+    - id: wait
+      shell: bash
+      env:
+        SOURCE: https://nuget.pkg.github.com/${{ github.repository_owner }}/index.json
+        PACKAGES: ${{ inputs.packages }}
+        VERSION: ${{ inputs.version }}
+        INDEX: flat-container
+        FEED_USERNAME: ${{ github.actor }}
+        FEED_PASSWORD: ${{ github.token }}
+        REPO_PRIVATE: ${{ github.event.repository.private }}
+      run: '"$GITHUB_ACTION_PATH/../nuget-wait/nuget-wait.sh"'

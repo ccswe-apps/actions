@@ -180,6 +180,39 @@ jobs:
           grep -q '<Counters total="1" executed="1" passed="1" failed="0"' "$RUNNER_TEMP/TestResults/Library.UnitTests.trx" ||
             { echo "::error::LocalOnly filter: unexpected counters"; grep -o '<Counters[^>]*>' "$RUNNER_TEMP/TestResults/Library.UnitTests.trx"; exit 1; }
 
+  # An app solution: only the IsPackable library is packed, not the Web SDK app or the tests.
+  fixture-dotnet-app-pack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - id: build
+        uses: $/.github/actions/dotnet-build
+        with:
+          path: test/fixtures/dotnet/app/src
+          artifact-name: fixture-app-results
+          report-name: ''
+
+      - id: pack
+        uses: $/.github/actions/dotnet-pack
+        with:
+          path: test/fixtures/dotnet/app/src
+          version: ${{ steps.build.outputs.package-version }}
+
+      - name: Assert
+        env:
+          PACKAGES: ${{ steps.pack.outputs.packages }}
+          DIRECTORY: ${{ steps.pack.outputs.directory }}
+          PACKAGE_VERSION: ${{ steps.build.outputs.package-version }}
+        run: |
+          [ "$PACKAGES" = '["Fixture.App.Core"]' ] || { echo "::error::unexpected packages: $PACKAGES"; exit 1; }
+          [ -f "$DIRECTORY/Fixture.App.Core.$PACKAGE_VERSION.nupkg" ] || { echo "::error::package missing"; exit 1; }
+          count="$(find "$DIRECTORY" -name '*.nupkg' | wc -l)"
+          [ "$count" -eq 1 ] || { echo "::error::expected 1 package, got $count"; ls "$DIRECTORY"; exit 1; }
+
   fixture-dotnet-update:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -900,7 +933,7 @@ jobs:
           expect "close 40" "$(event '{}')"
 
   dependabot:
-    needs: [actionlint, shellcheck, fixture-gradle, fixture-dotnet-pass, fixture-dotnet-fail, fixture-dotnet-no-tests, fixture-dotnet-library, fixture-dotnet-update, fixture-dotnet-sdk-version, fixture-tailwind, fixture-discover, fixture-android-update, fixture-android-play, fixture-npm-app, fixture-npm-action, fixture-npm-action-stale, fixture-recover-update-prs, fixture-release]
+    needs: [actionlint, shellcheck, fixture-gradle, fixture-dotnet-pass, fixture-dotnet-fail, fixture-dotnet-no-tests, fixture-dotnet-library, fixture-dotnet-app-pack, fixture-dotnet-update, fixture-dotnet-sdk-version, fixture-tailwind, fixture-discover, fixture-android-update, fixture-android-play, fixture-npm-app, fixture-npm-action, fixture-npm-action-stale, fixture-recover-update-prs, fixture-release]
     permissions:
       contents: read
       pull-requests: read
