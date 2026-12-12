@@ -1,0 +1,7 @@
+<Project>
+  <!-- No IsPackable default (the shared fixture props set false): the SDK defaults are what's tested. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+</Project>

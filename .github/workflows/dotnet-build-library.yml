@@ -252,36 +252,14 @@ jobs:
       contents: read
       packages: write
     outputs:
-      indexed: ${{ steps.wait.outputs.indexed }}
-    env:
-      GITHUB_TOKEN: ${{ github.token }}
+      indexed: ${{ steps.publish.outputs.indexed }}
     steps:
-      - uses: actions/download-artifact@v8
+      # Dependents restore the exact version; this waits until the feed serves it.
+      - id: publish
+        uses: $/.github/actions/github-packages-publish
         with:
-          name: nuget-packages
-          path: nupkg
-
-      # No checkout here (no global.json); `dotnet nuget push` works on the preinstalled SDK.
-      - name: Push
-        id: push
-        env:
-          OWNER: ${{ github.repository_owner }}
-        run: |
-          source="https://nuget.pkg.github.com/${OWNER}/index.json"
-          dotnet nuget add source --name github --username "$GITHUB_ACTOR" --password "$GITHUB_TOKEN" \
-            --store-password-in-clear-text "$source"
-          echo "source=$source" >> "$GITHUB_OUTPUT"
-          dotnet nuget push "nupkg/*.nupkg" --source "$source" --api-key "$GITHUB_TOKEN" --skip-duplicate
-
-      # Dependents restore the exact version, so wait until the feed's flat container lists it.
-      - id: wait
-        uses: $/.github/actions/nuget-wait
-        with:
-          source: ${{ steps.push.outputs.source }}
           packages: ${{ needs.build.outputs.packages }}
           version: ${{ needs.build.outputs.package-version }}
-          username: ${{ github.actor }}
-          password: ${{ github.token }}
 
   # Runs on every build (same-repo PRs log the discovered set); sends only once the feed serves the publish.
   dependents:

@@ -1,7 +1,7 @@
 name: dotnet-pack
 description: Pack a built .NET solution and check every packable project produced its package.
 
-# Composite action used by dotnet-build-library.yml (from this repo:
+# Composite action used by dotnet-build-library.yml and dotnet-build-app.yml (from this repo:
 # `uses: $/.github/actions/dotnet-pack`). Run it after dotnet-build in the same
 # job; it packs with --no-build.
 #

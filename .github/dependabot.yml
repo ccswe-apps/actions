@@ -2,6 +2,7 @@ version: 2
 updates:
   - package-ecosystem: nuget
     directories:
+      - /test/fixtures/dotnet/app/src
       - /test/fixtures/dotnet/fail/src
       - /test/fixtures/dotnet/library/src
       - /test/fixtures/dotnet/no-tests/src
@@ -25,6 +26,7 @@ updates:
       - /.github/actions/android-play-publish
       - /.github/actions/build-nanoframework
       - /.github/actions/dotnet-build
+      - /.github/actions/github-packages-publish
       - /.github/actions/gradle-build
       - /.github/actions/npm-build
       - /.github/actions/npm-test
