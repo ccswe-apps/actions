@@ -933,7 +933,7 @@ jobs:
           expect "close 40" "$(event '{}')"
 
   dependabot:
-    needs: [actionlint, shellcheck, fixture-gradle, fixture-dotnet-pass, fixture-dotnet-fail, fixture-dotnet-no-tests, fixture-dotnet-library, fixture-dotnet-update, fixture-dotnet-sdk-version, fixture-tailwind, fixture-discover, fixture-android-update, fixture-android-play, fixture-npm-app, fixture-npm-action, fixture-npm-action-stale, fixture-recover-update-prs, fixture-release]
+    needs: [actionlint, shellcheck, fixture-gradle, fixture-dotnet-pass, fixture-dotnet-fail, fixture-dotnet-no-tests, fixture-dotnet-library, fixture-dotnet-app-pack, fixture-dotnet-update, fixture-dotnet-sdk-version, fixture-tailwind, fixture-discover, fixture-android-update, fixture-android-play, fixture-npm-app, fixture-npm-action, fixture-npm-action-stale, fixture-recover-update-prs, fixture-release]
     permissions:
       contents: read
       pull-requests: read

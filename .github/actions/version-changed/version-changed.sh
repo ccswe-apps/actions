@@ -7,7 +7,8 @@ base="$BEFORE"
 if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ]; then
   base="$(git rev-parse HEAD^ 2>/dev/null || true)"
 fi
-read -ra paths <<< "$FILES"
+paths=()
+read -ra paths -d '' <<< "$FILES" || true  # -d '': newlines separate entries too; read exits 1 at EOF
 changed=false
 if [ -n "$base" ] && git diff --name-only "$base" "$SHA" -- "${paths[@]}" | grep -q .; then
   changed=true

@@ -15,14 +15,16 @@ name: dotnet-build-app
 #               directories (test projects excluded) or the repo-root Directory.Build.props,
 #               Directory.Packages.props, version.json or global.json: push every packed
 #               project to nuget.pkg.github.com/<owner> (github-packages-publish), then wait
-#               until the feed serves it. Fails if the package version isn't the image version.
+#               until the feed serves it; after `publish` when that runs. Fails if the package
+#               version isn't the image version.
 #               No dependents dispatch: consumers bump in their own PRs.
 #   dependabot  merge / update-behind (dependabot.yml)
 #
 # Outputs: published ('true' when the image was pushed), version (nbgv SimpleVersion,
 # the image tag), image (ghcr.io/<owner>/<name>, lowercase, no tag). Deploys are the
 # caller's job, e.g. a second job gated on `needs.pipeline.outputs.published == 'true'`.
-# With `packages`: packages-published ('true' when pushed), package-version.
+# With `packages`: packages-published ('true' when pushed), packages-indexed ('true' when
+# the feed serves them), package-version.
 #
 # Caller shape:
 #
@@ -94,8 +96,11 @@ on:
       image:
         value: ${{ jobs.publish.outputs.image }}
       packages-published:
-        description: "'true' when publish-packages pushed the packages."
-        value: ${{ jobs.publish-packages.outputs.published }}
+        description: "'true' when publish-packages pushed the packages, else 'false'."
+        value: ${{ jobs.publish-packages.outputs.published || 'false' }}
+      packages-indexed:
+        description: "'true' when the feed serves the pushed packages (false after nuget-wait's timeout), else 'false'."
+        value: ${{ jobs.publish-packages.outputs.indexed || 'false' }}
       package-version:
         description: nbgv NuGetPackageVersion (the image version on a default-branch push).
         value: ${{ jobs.build.outputs.package-version }}
@@ -233,9 +238,10 @@ jobs:
           min-versions-to-keep: ${{ inputs.keep-image-versions }}
           delete-only-untagged-versions: false
 
+  # After the image (or with publish-image off), so package X never ships without image X.
   publish-packages:
-    needs: build
-    if: needs.build.outputs.publish-packages == 'true'
+    needs: [build, publish]
+    if: always() && needs.build.outputs.publish-packages == 'true' && contains(fromJSON('["success","skipped"]'), needs.publish.result)
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -243,8 +249,10 @@ jobs:
       packages: write
     outputs:
       published: ${{ steps.done.outputs.published }}
+      indexed: ${{ steps.publish.outputs.indexed }}
     steps:
-      - uses: $/.github/actions/github-packages-publish
+      - id: publish
+        uses: $/.github/actions/github-packages-publish
         with:
           packages: ${{ needs.build.outputs.packages }}
           version: ${{ needs.build.outputs.package-version }}
