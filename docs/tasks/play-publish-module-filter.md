@@ -15,8 +15,9 @@ Context: `~/src/midworld-apps/app-manager-android/docs/rewrite/research/build-te
 3. `action.yml` header (`:8-26`): add `modules` to the example and a short matrix example (below). Say that each package needs its own call, and that a version code the package already has fails the edit, so legs must be independent.
 4. `README.md:99`: mention the `modules` filter for several packages from one artifact. Also update the `fixture-android-play` line (`:122`).
 5. Tests: the repo has no Python unit tests. Extend `fixture-android-play` (`.github/workflows/test.yml:649-683`). Add a `variant/root/` module with an AAB and mapping to the tree, and assert that:
-   - `MODULES=':variant:root'` prints only `variant/root: variant/root/<aab>, variant/root/mapping.txt -> internal`, with no `app:` or `wear:` lines;
-   - `MODULES='variant/root'` gives the same result;
+   - `WEAR_MODULES= MODULES=':variant:root' dry_run` prints only `variant/root: variant/root/<aab>, variant/root/mapping.txt -> internal`, with no `app:` or `wear:` lines (the job-level `WEAR_MODULES=':wear'` would fail the wear check on the filtered set);
+   - `WEAR_MODULES= MODULES='variant/root' dry_run` gives the same result;
+   - `MODULES='app wear'` under the job's `WEAR_MODULES` passes, printing `wear: ... -> wear:internal` and no `variant/root` line;
    - `MODULES='variant/missing'` fails;
    - `MODULES='app'` with `WEAR_MODULES=':wear'` fails;
    - the existing assertions (no `MODULES`) still pass, with the extra module now in the output. Update their expected lines.
