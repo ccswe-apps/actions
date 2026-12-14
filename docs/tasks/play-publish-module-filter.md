@@ -42,13 +42,23 @@ Context: `~/src/midworld-apps/app-manager-android/docs/rewrite/research/build-te
           - { module: 'variant:deviceowner', package: com.ccswe.appmanager.deviceowner }
           - { module: 'variant:test', package: com.ccswe.appmanager.test }
     steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: version.properties
+          sparse-checkout-cone-mode: false
+      # Optional `updatePriority=` in version.properties: the releases' in-app update priority (0-5; absent is 0).
+      - id: version
+        run: echo "update-priority=$(sed -n 's/^updatePriority=//p' version.properties | tr -d '[:space:]')" >> "$GITHUB_OUTPUT"
       - uses: ccswe-apps/actions/.github/actions/android-play-publish@v1
         with:
           workload-identity-provider: ${{ vars.PLAY_WIF_PROVIDER }}
           service-account: ${{ vars.PLAY_SERVICE_ACCOUNT }}
           package-name: ${{ matrix.package }}
           modules: ${{ matrix.module }}
+          in-app-update-priority: ${{ steps.version.outputs.update-priority }}
 ```
+
+The checkout and `version` steps are Smoking Log's (`.github/workflows/android-build-app.yml:63-78`); without `in-app-update-priority` every release gets priority 0 (`action.yml:50-52`). Each leg reads the same file, so all three packages get the same priority.
 
 With `fail-fast: false`, "Re-run failed jobs" retries only the packages that failed. Re-uploading a version code a package already has would fail its edit.
 
