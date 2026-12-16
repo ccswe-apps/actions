@@ -31,6 +31,7 @@ name: android-build-app
 #         signing-key-alias: ${{ vars.SIGNING_KEY_ALIAS }}
 #         coverage-path: my-app/build/reports/kover/    # optional; tasks must produce it
 #         bundle-modules: phone wear                    # optional: AABs instead of the APK
+#         runner: my-larger-runner                      # optional: default ubuntu-latest
 #       secrets:
 #         PACKAGES_PAT: ${{ secrets.PACKAGES_PAT }}               # optional: private Maven feed
 #         SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
@@ -78,6 +79,10 @@ on:
         description: Space-separated Gradle modules whose release is an AAB (`release-aab`) instead of the APK.
         type: string
         default: ''
+      runner:
+        description: Runner label for build, e.g. a larger runner in the caller's org; the other jobs stay on ubuntu-latest.
+        type: string
+        default: ubuntu-latest
       timeout-minutes:
         type: number
         default: 30
@@ -108,7 +113,7 @@ on:
 jobs:
   # No `name:`, so the check is `<caller job> / build`.
   build:
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: ${{ inputs.timeout-minutes }}
     permissions:
       contents: read

@@ -30,6 +30,7 @@ name: android-build-library
 #         discover-dependents: |       # optional: accounts to scan (trusted only; the App is public)
 #           <owner>
 #         dispatch: opt-in              # optional: default `all`
+#         runner: my-larger-runner      # optional: default ubuntu-latest
 #       secrets:
 #         AUTOMATION_APP_ID: ${{ secrets.AUTOMATION_APP_ID }}
 #         AUTOMATION_APP_KEY: ${{ secrets.AUTOMATION_APP_KEY }}
@@ -60,6 +61,10 @@ on:
         description: Space-separated files whose change on a default-branch push publishes.
         type: string
         required: true
+      runner:
+        description: Runner label for build, e.g. a larger runner in the caller's org; the other jobs stay on ubuntu-latest.
+        type: string
+        default: ubuntu-latest
       timeout-minutes:
         type: number
         default: 45
@@ -84,7 +89,7 @@ on:
 jobs:
   # No `name:`, so the check is `<caller job> / build`.
   build:
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: ${{ inputs.timeout-minutes }}
     # packages: write is for publish; the token stays out of .git/config (persist-credentials)
     # and reaches Gradle only on a publishing run.
