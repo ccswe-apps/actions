@@ -659,8 +659,9 @@ jobs:
       - name: Assert
         run: |
           dir="$RUNNER_TEMP/play"
-          mkdir -p "$dir/app" "$dir/wear"
+          mkdir -p "$dir/app" "$dir/wear" "$dir/variant/root"
           touch "$dir/app/app-release.aab" "$dir/app/mapping.txt" "$dir/wear/wear-release.aab"
+          touch "$dir/variant/root/root-release.aab" "$dir/variant/root/mapping.txt"
           dry_run() {
             ARTIFACT_DIR="$dir" python3 .github/actions/android-play-publish/play_publish.py --dry-run
           }
@@ -669,6 +670,7 @@ jobs:
           for line in \
             'app: app/app-release.aab, app/mapping.txt -> internal' \
             'wear: wear/wear-release.aab -> wear:internal' \
+            'variant/root: variant/root/root-release.aab, variant/root/mapping.txt -> internal' \
             '::warning::No mapping.txt for wear; Play gets no deobfuscation file' \
             'status: completed' \
             'in-app update priority: 0' \
@@ -679,6 +681,14 @@ jobs:
           UPDATE_PRIORITY=5 dry_run | grep -qxF 'in-app update priority: 5' || { echo "::error::priority 5 not passed"; exit 1; }
           if UPDATE_PRIORITY=6 dry_run; then echo "::error::priority 6 accepted"; exit 1; fi
           if WEAR_MODULES='wear watch' dry_run; then echo "::error::missing wear module accepted"; exit 1; fi
+          for module in ':variant:root' 'variant/root'; do
+            planned="$(WEAR_MODULES='' MODULES="$module" dry_run | grep -e '->')"
+            [ "$planned" = 'variant/root: variant/root/root-release.aab, variant/root/mapping.txt -> internal' ] || { echo "::error::MODULES=$module planned: $planned"; exit 1; }
+          done
+          planned="$(MODULES='app wear' dry_run | grep -e '->' | cut -d: -f1 | xargs)"
+          [ "$planned" = 'app wear' ] || { echo "::error::MODULES='app wear' planned: $planned"; exit 1; }
+          if MODULES='variant/missing' dry_run; then echo "::error::missing module accepted"; exit 1; fi
+          if MODULES='app' dry_run; then echo "::error::wear module outside MODULES accepted"; exit 1; fi
           touch "$dir/app/app-debug.aab"
           if dry_run; then echo "::error::two AABs in one module accepted"; exit 1; fi
 
