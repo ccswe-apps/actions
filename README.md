@@ -96,7 +96,7 @@ The .NET and Android updaters never lower a SemVer version (a re-dispatched olde
 - `nanoframework-package-lock`, `nanoframework-packages-updated`: the nanoFramework PR checks.
 - `github-packages-publish`: pushes the run's `nuget-packages` artifact to the owner's GitHub Packages feed, then `nuget-wait`. `dotnet-build-library` and `dotnet-build-app` use it.
 - `nuget-org-publish`: pushes the run's `nuget-packages` artifact to nuget.org with Trusted Publishing (`NuGet/login`), then `nuget-wait`. Use it from a job in the caller's own workflow file: nuget.org matches the policy against that file.
-- `android-play-publish`: publishes the run's `release-aab` artifact to a Google Play track in one edit (Wear modules to `wear:<track>`), with an optional in-app update priority, with an access token from workload identity federation (`google-github-actions/auth`). Use it from a caller job with `id-token: write`; see the header.
+- `android-play-publish`: publishes the run's `release-aab` artifact to a Google Play track in one edit (Wear modules to `wear:<track>`; `modules` picks some of them, for several packages from one artifact), with an optional in-app update priority, with an access token from workload identity federation (`google-github-actions/auth`). Use it from a caller job with `id-token: write`; see the header.
 - `nuget-wait`: waits until a feed's flat container (exact restore) or registration index ("latest") lists every package version.
 - `maven-wait`: waits until a Maven repository's `maven-metadata.xml` lists the version for every artifact.
 - `update-catalog-versions`: sets Maven libraries to one version in a Gradle version catalog.
@@ -119,7 +119,7 @@ The .NET and Android updaters never lower a SemVer version (a re-dispatched olde
 - `fixture-tailwind` (`setup-tailwind` against generated Dockerfiles)
 - `fixture-discover` (`discover-dependents --local` against `test/fixtures/listeners`, `dependents-plan`, and `dependents-opt-in` parsing)
 - `fixture-android-update` (`update-catalog-versions` against `test/fixtures/catalog`)
-- `fixture-android-play` (`android-play-publish --dry-run` on a generated phone and Wear tree)
+- `fixture-android-play` (`android-play-publish --dry-run` on a generated tree with phone, Wear and variant modules)
 - `fixture-npm-app`, `fixture-npm-action`, `fixture-npm-action-stale` (`npm-build` against `test/fixtures/npm`; the stale one also checks the uploaded artifact; `fixture-npm-app` also runs `npm-test`: with and without a lockfile and `.nvmrc`, and its two skips)
 - `fixture-recover-update-prs` (`recover-update-prs` against a stubbed `gh`)
 - `fixture-release` (`next-release-version` against a generated repo, `required-checks` against a stubbed `gh`)

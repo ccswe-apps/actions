@@ -3,11 +3,12 @@
 
 Each directory under ARTIFACT_DIR holding an AAB is a module (`app`, `feature/wear`); it
 must hold exactly one `*.aab`, and its `mapping.txt` (optional) is uploaded as the
-bundle's deobfuscation file. Modules in WEAR_MODULES (Gradle paths, space-separated)
+bundle's deobfuscation file. MODULES (Gradle paths, space-separated) limits it to
+those modules; empty publishes every one. Modules in WEAR_MODULES (Gradle paths, space-separated)
 go to `wear:<TRACK>`, the rest to TRACK. Each track gets one release with its version
 codes and RELEASE_STATUS (completed or draft). Any error deletes the edit.
 
-Env: PACKAGE_NAME, TRACK, RELEASE_STATUS, WEAR_MODULES, ARTIFACT_DIR,
+Env: PACKAGE_NAME, TRACK, RELEASE_STATUS, MODULES, WEAR_MODULES, ARTIFACT_DIR,
      PLAY_ACCESS_TOKEN (androidpublisher scope; not needed with --dry-run).
 --dry-run prints the plan and makes no requests.
 Writes the version codes per track to $GITHUB_STEP_SUMMARY.
@@ -37,7 +38,7 @@ def module_dir(gradle_path):
     return gradle_path.strip(":").replace(":", "/")
 
 
-def plan(artifact_dir, track, wear_modules):
+def plan(artifact_dir, track, wear_modules, only=""):
     root = pathlib.Path(artifact_dir)
     if not root.is_dir():
         fail(f"Artifact directory {artifact_dir} not found")
@@ -48,6 +49,12 @@ def plan(artifact_dir, track, wear_modules):
         fail(f"No AAB under {artifact_dir}")
     if "." in by_module:
         fail(f"AAB at the root of {artifact_dir}; expected <module>/<name>.aab")
+    selected = {module_dir(m) for m in only.split()}
+    missing = sorted(selected - by_module.keys())
+    if missing:
+        fail(f"Module(s) not in the artifact: {', '.join(missing)}")
+    if selected:
+        by_module = {name: aabs for name, aabs in by_module.items() if name in selected}
     wear = {module_dir(m) for m in wear_modules.split()}
     missing = sorted(wear - by_module.keys())
     if missing:
@@ -139,7 +146,7 @@ def main():
     if not raw_priority.isdigit() or not 0 <= int(raw_priority) <= 5:
         fail(f"UPDATE_PRIORITY {raw_priority} is not 0-5")
     priority = int(raw_priority)
-    modules = plan(os.environ.get("ARTIFACT_DIR", "."), track, os.environ.get("WEAR_MODULES", ""))
+    modules = plan(os.environ.get("ARTIFACT_DIR", "."), track, os.environ.get("WEAR_MODULES", ""), os.environ.get("MODULES", ""))
 
     print(f"package: {package}")
     for m in modules:

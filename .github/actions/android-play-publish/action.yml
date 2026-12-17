@@ -18,12 +18,24 @@ description: Publish a run's release-aab artifact to a Google Play track with wo
 #           workload-identity-provider: ${{ vars.PLAY_WIF_PROVIDER }}
 #           service-account: ${{ vars.PLAY_SERVICE_ACCOUNT }}
 #           package-name: com.example.app
+#           modules: app wear    # optional: only these modules; default is every one in the artifact
 #           wear-modules: wear   # optional: these modules go to wear:<track>
 #           in-app-update-priority: 5   # optional: 0-5, for every release this edit creates
 #
 # Each `<module>/` in the artifact (android-build-app.yml `bundle-modules`) holds one AAB and
 # an optional `mapping.txt`. Everything goes in one edit, one release per track; the version
 # codes per track are in the job summary.
+#
+# Several packages from one artifact: one call per package, each with its own `modules`.
+# Play refuses a version code the package already has, so keep the legs independent; then
+# "Re-run failed jobs" retries only the ones that failed:
+#
+#     strategy:
+#       fail-fast: false
+#       matrix:
+#         include:
+#           - { module: 'variant:free', package: com.example.app.free }
+#           - { module: 'variant:paid', package: com.example.app.paid }
 
 inputs:
   workload-identity-provider:
@@ -43,6 +55,9 @@ inputs:
     default: completed
   wear-modules:
     description: Space-separated Gradle modules published to wear:<track>.
+    default: ''
+  modules:
+    description: "Space-separated Gradle modules to publish (default: every module in the artifact)."
     default: ''
   artifact:
     description: Artifact name from this run.
@@ -75,6 +90,7 @@ runs:
         TRACK: ${{ inputs.track }}
         RELEASE_STATUS: ${{ inputs.release-status }}
         UPDATE_PRIORITY: ${{ inputs.in-app-update-priority }}
+        MODULES: ${{ inputs.modules }}
         WEAR_MODULES: ${{ inputs.wear-modules }}
         ARTIFACT_DIR: ${{ runner.temp }}/android-play-publish
         PLAY_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
