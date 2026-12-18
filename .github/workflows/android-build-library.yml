@@ -32,12 +32,14 @@ name: android-build-library
 #         dispatch: opt-in              # optional: default `all`
 #         runner: my-larger-runner      # optional: default ubuntu-latest
 #       secrets:
+#         PACKAGES_PAT: ${{ secrets.PACKAGES_PAT }}               # optional: private Maven feed
 #         AUTOMATION_APP_ID: ${{ secrets.AUTOMATION_APP_ID }}
 #         AUTOMATION_APP_KEY: ${{ secrets.AUTOMATION_APP_KEY }}
 #
 # Library-repo contract: gradlew at the root; the Maven publications (maven-publish, one
 # version) target maven.pkg.github.com/<owner>/<repo> with credentials from the
-# GITHUB_USER / GITHUB_TOKEN env vars.
+# GITHUB_USER / GITHUB_TOKEN env vars. Private packages from other repos are read with the
+# PACKAGES_PAT env var (GITHUB_TOKEN can't read another repo's Maven packages).
 
 on:
   workflow_call:
@@ -81,6 +83,9 @@ on:
         type: string
         default: all
     secrets:
+      PACKAGES_PAT:
+        description: Classic PAT with read:packages for private packages from other repos.
+        required: false
       AUTOMATION_APP_ID:
         required: true
       AUTOMATION_APP_KEY:
@@ -139,6 +144,7 @@ jobs:
 
       - uses: $/.github/actions/gradle-build
         env:
+          PACKAGES_PAT: ${{ secrets.PACKAGES_PAT }}
           GITHUB_USER: ${{ steps.version.outputs.changed == 'true' && github.actor || '' }}
           GITHUB_TOKEN: ${{ steps.version.outputs.changed == 'true' && github.token || '' }}
         with:
