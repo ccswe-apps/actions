@@ -95,6 +95,7 @@ name: dotnet-build-library
 # {source, version, packages}. Scanned repo names appear in the caller's run logs.
 # JavaScript tests: a repo-root package.json `test` script runs with Node from the root .nvmrc (npm-test).
 # SDK: `dotnet-version` if set, else the repo-root global.json (dotnet-sdk-version), else 10.0.x.
+# Workloads: `workloads` (space-separated) are installed before restore, on every run (not cached).
 
 on:
   workflow_call:
@@ -121,6 +122,10 @@ on:
         default: false
       dotnet-version:
         description: Explicit actions/setup-dotnet version; empty resolves from the repo-root global.json, else 10.0.x.
+        type: string
+        default: ''
+      workloads:
+        description: Space-separated .NET workloads to install before restore (e.g. `android wasm-tools`).
         type: string
         default: ''
       nuget-org:
@@ -197,6 +202,7 @@ jobs:
           path: ${{ inputs.path }}
           test-patterns: '*.UnitTests.csproj *.IntegrationTests.csproj'
           dotnet-version: ${{ inputs.dotnet-version }}
+          workloads: ${{ inputs.workloads }}
 
       - id: pack
         uses: $/.github/actions/dotnet-pack
