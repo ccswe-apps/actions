@@ -40,6 +40,10 @@ inputs:
     description: Explicit actions/setup-dotnet version; empty resolves it like `dotnet-sdk-version` (repo-root global.json, else 10.0.x).
     required: false
     default: ''
+  workloads:
+    description: Space-separated .NET workloads to install before restore (e.g. `android wasm-tools`); empty installs none.
+    required: false
+    default: ''
   artifact-name:
     description: Name of the uploaded test-results artifact.
     required: false
@@ -77,6 +81,13 @@ runs:
     - name: dotnet --version
       shell: bash
       run: dotnet --version
+
+    - name: dotnet workload install
+      if: inputs.workloads != ''
+      shell: bash
+      env:
+        WORKLOADS: ${{ inputs.workloads }}
+      run: bash "$GITHUB_ACTION_PATH/install-workloads.sh"
 
     - id: nbgv
       uses: dotnet/nbgv@v0.5.2
