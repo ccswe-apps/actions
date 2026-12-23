@@ -42,7 +42,7 @@ This repo and callers using `release-tag.yml` release by dispatch from the defau
 gh workflow run release.yml -f bump=<patch|minor|major>
 ```
 
-The run tags the next `vX.Y.Z` (from the highest existing one), creates the GitHub Release with generated notes and moves the major tag. The semver rules are in the `release-tag.yml` header. `rollback.yml` points the major tag at an earlier release (`-f target=v1.2.3 -f major=v1`). `v*` tags are created and moved only by andy-the-messenger-robot and org admins (repo-standards `rulesets/release-tags.json`).
+The run tags the next `vX.Y.Z` (from the highest existing one), creates the GitHub Release with generated notes and moves the major tag. The semver rules are in the `release-tag.yml` header. `rollback.yml` points the major tag at an earlier release (`-f target=v1.2.3 -f major=v1`). `v*` tags are created and moved only by andy-the-messenger-robot and org admins (repo-standards `tofu/<owner>.tf`, ruleset "release tags").
 
 After a new major, callers move by hand. Their Dependabot `github-actions` entries also open a PR to the new major in the `actions-major` group; it closes once the reference is updated.
 

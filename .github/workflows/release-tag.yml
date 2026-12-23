@@ -32,7 +32,7 @@ name: release-tag
 #         AUTOMATION_APP_KEY: ${{ secrets.AUTOMATION_APP_KEY }}
 #
 # Contract: the caller repo's "release tags" ruleset lists andy as a bypass actor
-# (repo-standards rulesets/release-tags.json).
+# (repo-standards tofu/<owner>.tf, "<repo>/release tags").
 #
 # Semver (this repo and callers releasing with it):
 #   major   removed or renamed inputs, outputs or secrets; removed or renamed job ids that
