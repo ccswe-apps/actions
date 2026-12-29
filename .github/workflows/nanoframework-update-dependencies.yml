@@ -64,6 +64,7 @@ jobs:
         shell: bash
         # nanodu's default git user (nfbot) also names the branch
         # (nfbot/update-dependencies/<guid>), which manage-prs matches.
+        # nanodu 2.x dropped .nfproj support.
         env:
           BRANCH: ${{ github.event.repository.default_branch }}
           DOTNET_NOLOGO: 'true'
@@ -71,7 +72,7 @@ jobs:
           SOLUTION: ${{ inputs.solution }}
         run: |
           tools="$(cygpath -u "$RUNNER_TEMP")/nanodu"
-          dotnet tool install nanodu --tool-path "$tools"
+          dotnet tool install nanodu --version "1.*" --tool-path "$tools"
           "$tools/nanodu" \
             --working-directory "$GITHUB_WORKSPACE" \
             --stable-packages \
